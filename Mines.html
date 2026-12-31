@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline Mines</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#071524;color:#eef6ff}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a4663,#071524 60%);padding:24px}.wrap{width:min(960px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.brand{font-size:clamp(1.8rem,5vw,3rem);font-weight:900;letter-spacing:.06em;color:#fff}.brand span{color:#55e6c1}.balance{padding:12px 16px;border:1px solid #2c4b63;border-radius:14px;background:#0d2031;color:#aec9dc}.balance strong{display:block;color:#55e6c1;font-size:1.45rem}.panel{background:#0d2031;border:1px solid #26445a;border-radius:20px;padding:clamp(16px,3vw,28px);box-shadow:0 22px 55px #0005}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:24px;align-items:start}.board{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;max-width:560px;margin:auto}.tile{aspect-ratio:1;border:1px solid #42627b;border-radius:13px;background:linear-gradient(145deg,#1b3c55,#122b41);box-shadow:0 4px 0 #091a29;color:#fff;font-size:clamp(1.25rem,4vw,2.2rem);cursor:pointer;transition:transform .12s,background .12s}.tile:hover:enabled{transform:translateY(-2px);background:#24506c}.tile:disabled{cursor:default}.tile.safe{background:#165447;border-color:#37bd97}.tile.mine{background:#6f263c;border-color:#ef6680}.tile.dim{opacity:.68}.side h2{margin:0 0 14px;font-size:1.2rem}.field{margin:14px 0}.field label{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;color:#c6d9e7;font-weight:650}.field input{width:100%;accent-color:#55e6c1}.field input[type=number]{accent-color:auto;padding:10px 12px;border-radius:10px;border:1px solid #36556d;background:#091827;color:white;font:inherit}.hint{font-size:.85rem;color:#9ab5c8;line-height:1.45}.actions{display:grid;gap:9px;margin-top:16px}button.action{font:inherit;font-weight:800;padding:12px 16px;border-radius:11px;border:0;cursor:pointer}.primary{background:#55e6c1;color:#052a2a}.secondary{background:#203b50;color:#e6f3fc;border:1px solid #3b5b70!important}.action:disabled{opacity:.45;cursor:not-allowed}.status{min-height:3em;margin:15px 0 0;color:#b9d2e1;line-height:1.5}.status strong{color:#fff}.mult{font-size:1.6rem;color:#55e6c1;font-weight:900}.tag{display:inline-block;background:#183b50;color:#a9ccde;padding:4px 9px;border-radius:99px;font-size:.8rem;margin-bottom:10px}.foot{color:#8da9bb;font-size:.82rem;text-align:center;margin:16px 0 0}.hidden{display:none!important}@media(max-width:760px){body{padding:14px}.layout{grid-template-columns:1fr}.side{order:-1}.board{gap:6px}.tile{border-radius:9px}.top{align-items:flex-start}.balance{font-size:.82rem}.balance strong{font-size:1.15rem}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="brand">LUCKY <span>MINES</span></div><div class="balance">Virtual credits<strong id="balance">1,000</strong></div></header>
+  <section class="panel layout">
+    <div><div class="board" id="board" aria-label="5 by 5 mine board"></div><p class="status" id="status" aria-live="polite">Set your mines and bet, then start a round.</p></div>
+    <aside class="side">
+      <span class="tag">OFFLINE · NO REAL MONEY</span>
+      <h2>Round settings</h2>
+      <div class="field"><label for="mines"><span>Mines</span><strong id="mineCount">5</strong></label><input id="mines" type="range" min="1" max="24" value="5"></div>
+      <div class="field"><label for="bet">Bet (virtual credits)</label><input id="bet" type="number" min="1" max="1000" step="1" value="10"></div>
+      <div class="field"><label><span>Current multiplier</span><span class="mult" id="multiplier">1.00×</span></label><div class="hint" id="potential">Pick a safe tile to grow your potential payout.</div></div>
+      <div class="actions"><button class="action primary" id="start">Start round</button><button class="action secondary" id="cashout" disabled>Cash out</button><button class="action secondary" id="reset">Reset credits</button></div>
+      <p class="hint">Pick safe tiles to raise the multiplier. Cash out to collect, or hit a mine and lose that round’s virtual bet.</p>
+    </aside>
+  </section>
+  <p class="foot">A self-contained game saved on this device. No connection required.</p>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), board=$('board'), minesInput=$('mines'), betInput=$('bet');
+ let balance=1000; try{const saved=Number(localStorage.getItem('offline-mines-balance'));if(Number.isFinite(saved)&&saved>=0)balance=saved}catch{} let mineSet=new Set(), revealed=new Set(), active=false, roundBet=0, mult=1;
+ const fmt=n=>Math.floor(n).toLocaleString();
+ function save(){localStorage.setItem('offline-mines-balance',String(balance));$('balance').textContent=fmt(balance)}
+ function status(s){$('status').innerHTML=s}
+ function calc(k,m){let x=.97;for(let i=0;i<k;i++)x*=(25-i)/(25-m-i);return x}
+ function render(){board.replaceChildren();for(let i=0;i<25;i++){const b=document.createElement('button');b.className='tile';b.type='button';b.setAttribute('aria-label','Tile '+(i+1));b.disabled=!active||revealed.has(i);if(revealed.has(i)){if(mineSet.has(i)){b.textContent='💣';b.classList.add('mine')}else{b.textContent='💎';b.classList.add('safe')}}else if(!active&&mineSet.has(i)){b.textContent='💣';b.classList.add('mine','dim')}b.addEventListener('click',()=>pick(i));board.append(b)}$('mineCount').textContent=minesInput.value;$('start').disabled=active;$('cashout').disabled=!active||revealed.size===0;$('multiplier').textContent=mult.toFixed(2)+'×';$('potential').textContent=active?`Cash out now for ${fmt(roundBet*mult)} credits.`:'Pick a safe tile to grow your potential payout.'}
+ function finish(win){active=false;if(win){const payout=Math.floor(roundBet*mult);balance+=payout;status(`<strong>Cash out: ${fmt(payout)} credits.</strong> Start another round when you’re ready.`)}render();save()}
+ function pick(i){if(!active||revealed.has(i))return;revealed.add(i);if(mineSet.has(i)){active=false;for(let j=0;j<25;j++)if(mineSet.has(j))revealed.add(j);mult=1;status('<strong>Mine hit.</strong> That round’s virtual bet is gone. Start another round to try again.');render();return}mult=calc(revealed.size,Number(minesInput.value));status(`<strong>Safe pick!</strong> ${revealed.size} tile${revealed.size===1?'':'s'} safe. Cash out for about ${fmt(roundBet*mult)} credits, or keep going.`);render()}
+ function start(){if(active)return;const bet=Math.floor(Number(betInput.value));if(!Number.isFinite(bet)||bet<1){status('Enter a bet of at least 1 credit.');return}if(bet>balance){status('Your bet is higher than your balance. Lower the bet or reset credits.');return}roundBet=bet;balance-=bet;revealed=new Set();mineSet=new Set();const m=Number(minesInput.value);while(mineSet.size<m)mineSet.add(Math.floor(Math.random()*25));mult=1;active=true;status('Round started. Pick a tile.');render();save()}
+ $('start').addEventListener('click',start);$('cashout').addEventListener('click',()=>{if(active&&revealed.size)finish(true)});$('reset').addEventListener('click',()=>{if(active){status('Finish the current round before resetting credits.');return}balance=1000;save();status('Credits reset to 1,000.');render()});minesInput.addEventListener('input',()=>{ $('mineCount').textContent=minesInput.value;render()});betInput.addEventListener('change',()=>{const n=Math.floor(Number(betInput.value));if(n>0)betInput.value=n});save();render();
+})();
+</script>
+</body>
+</html>
+
